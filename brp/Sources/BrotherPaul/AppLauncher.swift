@@ -35,23 +35,39 @@ enum AppLauncher {
         notify(mode: mode, verb: "started", detail: nil)
     }
 
+    /// Names in a mode's app list that ending the session should actually quit,
+    /// i.e. everything except the user's protected apps (browsers by default).
+    /// Pure — split out from `end` so it can be tested without running apps.
+    static func quitTargets(in apps: [String], protected: [String]) -> [String] {
+        apps.filter { app in
+            !protected.contains { $0.caseInsensitiveCompare(app) == .orderedSame }
+        }
+    }
+
     /// Inverse of `launch`: for each app listed in the mode, find any matching
     /// running NSRunningApplication and send it a graceful Quit. Apps with
     /// unsaved work get their normal save prompt. Brother Paul never quits
-    /// itself.
-    static func end(mode: LaunchMode) {
+    /// itself, and never quits an app on the protected list (browsers by
+    /// default) — a mode's app list means "open these for me", and quitting the
+    /// browser would take unrelated tabs down with the session.
+    static func end(mode: LaunchMode, protected: [String]? = nil) {
         if let sessionSink {
             sessionSink("ended", mode)
             return
         }
 
-        NSLog("BrotherPaul: ending mode '%@' (%d configured app(s))", mode.name, mode.apps.count)
+        let protectedApps = protected ?? ConfigManager.shared.config.neverQuitApps
+        let targets = quitTargets(in: mode.apps, protected: protectedApps)
+        let skipped = mode.apps.count - targets.count
+
+        NSLog("BrotherPaul: ending mode '%@' (%d configured app(s), %d protected)",
+              mode.name, mode.apps.count, skipped)
 
         let myBundle = Bundle.main.bundleIdentifier
         let running = NSWorkspace.shared.runningApplications
         var quitCount = 0
 
-        for appName in mode.apps {
+        for appName in targets {
             let matches = running.filter { app in
                 if app.bundleIdentifier == myBundle { return false }
                 if let bid = app.bundleIdentifier,
@@ -74,13 +90,18 @@ enum AppLauncher {
         // Distinguish "ended a session" from "nothing matched" — the latter is
         // almost always a config mismatch (apps list doesn't match what's
         // actually running) and was previously invisible to the user.
-        let detail: String
+        var detail: String
         if mode.apps.isEmpty {
             detail = "no apps configured"
+        } else if targets.isEmpty {
+            detail = "all configured apps are protected"
         } else if quitCount == 0 {
             detail = "no matching apps were running"
         } else {
             detail = "\(quitCount) app\(quitCount == 1 ? "" : "s") quit"
+        }
+        if skipped > 0, !mode.apps.isEmpty, !targets.isEmpty {
+            detail += ", \(skipped) kept open"
         }
         notify(mode: mode, verb: "ended", detail: detail)
     }

@@ -4,6 +4,7 @@ struct SettingsView: View {
     @State private var config: AppConfig = ConfigManager.shared.config
     @State private var selectedModeID: LaunchMode.ID?
     @State private var newAppName: String = ""
+    @State private var newProtectedApp: String = ""
     @State private var saveError: String?
 
     let onSave: () -> Void
@@ -18,6 +19,8 @@ struct SettingsView: View {
             }
 
             globalSettings
+
+            protectedApps
 
             footer
         }
@@ -122,6 +125,38 @@ struct SettingsView: View {
         }
     }
 
+    /// Apps ending a session must never quit. Browsers are here by default —
+    /// a mode's app list is "open these", not "these are disposable".
+    private var protectedApps: some View {
+        GroupBox("Never quit when a session ends") {
+            VStack(alignment: .leading, spacing: 8) {
+                if config.neverQuitApps.isEmpty {
+                    Text("Ending a session quits every app in the mode.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    List {
+                        ForEach(config.neverQuitApps, id: \.self) { app in
+                            Text(app)
+                        }
+                        .onDelete { offsets in
+                            config.neverQuitApps.remove(atOffsets: offsets)
+                        }
+                    }
+                    .frame(minHeight: 80, maxHeight: 110)
+                }
+
+                HStack {
+                    TextField("App name (e.g. Google Chrome)", text: $newProtectedApp)
+                        .onSubmit(addProtectedApp)
+                    Button("Add", action: addProtectedApp)
+                        .disabled(newProtectedApp.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
     private var footer: some View {
         HStack {
             if let saveError = saveError {
@@ -166,6 +201,17 @@ struct SettingsView: View {
         guard !trimmed.isEmpty else { return }
         config.modes[index].apps.append(trimmed)
         newAppName = ""
+    }
+
+    private func addProtectedApp() {
+        let trimmed = newProtectedApp.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        guard !config.neverQuitApps.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else {
+            newProtectedApp = ""
+            return
+        }
+        config.neverQuitApps.append(trimmed)
+        newProtectedApp = ""
     }
 
     private func save() {

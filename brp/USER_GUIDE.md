@@ -128,6 +128,9 @@ shortcut you made above:
 5. Confirm it appears: `shortcuts list` in Terminal.
 
 Now: "Hey Siri, Ciao" (or whatever you named it) quits your work apps.
+Your browser is left running — browsers are on the "never quit" list so a
+session ending never takes your tabs with it. Change that list in Settings
+under **Never quit when a session ends**.
 
 ### Terminal
 

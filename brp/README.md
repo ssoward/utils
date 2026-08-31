@@ -153,6 +153,25 @@ example, use `Microsoft Teams` (not `Teams`), `Microsoft Outlook` (not
 cause is a name mismatch: check the app's name in `/Applications` and copy it
 verbatim. Apps not listed in the active mode are never touched.
 
+### Apps that are never quit
+
+`neverQuitApps` is a top-level list of apps **End Session** will never quit,
+even when the active mode lists them. Browsers ship in it by default:
+
+```json
+"neverQuitApps": ["Google Chrome", "Safari", "Arc", "Firefox", "Microsoft Edge", "Brave Browser"]
+```
+
+A mode's `apps` list means "open these for me" — quitting the browser at the
+end of a session would take unrelated tabs and work down with it. Edit the list
+under **Never quit when a session ends** in the Settings window, or in
+`config.json`. Set it to `[]` to quit every app in the mode. Entries match
+case-insensitively against the app's display name or bundle identifier.
+
+Protection applies only to ending a session; asking Brother Paul directly to
+quit an app (voice or the app-control tool) still quits it. Configs written
+before this setting existed get the browser defaults on first load.
+
 After editing, choose **Reload Config** from the menu.
 
 ---

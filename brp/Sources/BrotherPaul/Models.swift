@@ -246,9 +246,26 @@ struct AppConfig: Codable {
     var enableDragSnap: Bool
     var missionControl: MissionControlConfig
     var voice: VoiceConfig
+    /// Apps that ending a session must never quit, even when a mode lists them.
+    /// Browsers live here by default: a session's apps list is really "open
+    /// these for me", and quitting the browser takes unrelated tabs and work
+    /// down with it. Matched case-insensitively against bundle id or app name.
+    var neverQuitApps: [String]
+
+    /// Browsers, protected out of the box. Users who genuinely want a browser
+    /// quit at end-of-session can remove it in Settings.
+    static let defaultNeverQuitApps = [
+        "Google Chrome",
+        "Safari",
+        "Arc",
+        "Firefox",
+        "Microsoft Edge",
+        "Brave Browser"
+    ]
 
     enum CodingKeys: String, CodingKey {
         case hideOthersAfterLaunch, defaultMode, modes, enableSnap, enableDragSnap, missionControl, voice
+        case neverQuitApps
     }
 
     init(
@@ -258,7 +275,8 @@ struct AppConfig: Codable {
         enableSnap: Bool = true,
         enableDragSnap: Bool = true,
         missionControl: MissionControlConfig = .default,
-        voice: VoiceConfig = .default
+        voice: VoiceConfig = .default,
+        neverQuitApps: [String] = AppConfig.defaultNeverQuitApps
     ) {
         self.hideOthersAfterLaunch = hideOthersAfterLaunch
         self.defaultMode = defaultMode
@@ -267,6 +285,7 @@ struct AppConfig: Codable {
         self.enableDragSnap = enableDragSnap
         self.missionControl = missionControl
         self.voice = voice
+        self.neverQuitApps = neverQuitApps
     }
 
     init(from decoder: Decoder) throws {
@@ -278,6 +297,10 @@ struct AppConfig: Codable {
         enableDragSnap = try c.decodeIfPresent(Bool.self, forKey: .enableDragSnap) ?? true
         missionControl = try c.decodeIfPresent(MissionControlConfig.self, forKey: .missionControl) ?? .default
         voice = try c.decodeIfPresent(VoiceConfig.self, forKey: .voice) ?? .default
+        // Absent key = config written before this setting existed. Default to
+        // protecting browsers so an upgrade never silently quits Chrome.
+        neverQuitApps = try c.decodeIfPresent([String].self, forKey: .neverQuitApps)
+            ?? AppConfig.defaultNeverQuitApps
     }
 
     static let `default` = AppConfig(
