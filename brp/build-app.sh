@@ -31,7 +31,12 @@ cp "${ROOT}/Resources/Info.plist" "${CONTENTS}/Info.plist"
 cp "${ROOT}/Resources/config.example.json" "${RESOURCES_DIR}/config.example.json"
 
 # Ad-hoc sign so Gatekeeper doesn't refuse to launch the binary.
-codesign --force --deep --sign - "${APP_PATH}" >/dev/null 2>&1 || true
+# The explicit designated requirement pins identity to the bundle ID instead of
+# the per-build cdhash, so macOS's Accessibility (TCC) grant survives rebuilds.
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${CONTENTS}/Info.plist")"
+codesign --force --deep --sign - \
+    --requirements "=designated => identifier \"${BUNDLE_ID}\"" \
+    "${APP_PATH}"
 
 echo "✓ Built ${APP_PATH}"
 echo

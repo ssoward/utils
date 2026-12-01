@@ -265,6 +265,11 @@ Drag a window's title bar to a screen edge or corner and release; the window
 snaps to the matching zone. Triggers only when the window actually moved
 during the drag (so accidental clicks at the screen edge don't snap).
 
+While you drag, a translucent **blue outline** previews where the window will
+land: corners → quarter, left/right edge → half, top edge → maximize. The
+outline follows the cursor between zones and disappears on release (or when
+you move away from the edges).
+
 Toggle this off any time via **Snap Focused Window ▸ Drag Window to Edge to Snap**
 (or set `enableDragSnap: false` in `config.json`).
 
@@ -429,7 +434,9 @@ The first launch may prompt for:
 
 - **Accessibility** — required for window snapping and "Hide Other Apps".
   Open **System Settings → Privacy & Security → Accessibility** and enable
-  Brother Paul.
+  Brother Paul. If you can't find that pane (macOS 27 moved things around),
+  open it directly:
+  `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`
 - **Calendars** — Mission Control's Events section.
 - **Reminders** — Mission Control's Todos section and the **New Todo…** command.
 - **Automation** (Microsoft Outlook) — Mission Control's Email section.
@@ -462,6 +469,7 @@ brpaul/
 │   ├── WindowSnapper.swift     # AXUIElement move/resize of focused window
 │   ├── HotkeyManager.swift     # Carbon RegisterEventHotKey (Ctrl+Opt+*)
 │   ├── DragSnapper.swift       # Global mouse monitor → drag-to-edge snap
+│   ├── SnapPreviewOverlay.swift # Blue outline previewing the drop zone
 │   ├── MissionControlModels.swift      # Digest, DigestItem, SectionResult
 │   ├── MissionControlCoordinator.swift # Async fan-out to fetchers
 │   ├── MissionControlWindow.swift      # NSWindow wrapper
@@ -534,8 +542,19 @@ touches `brp/**`, via [`.github/workflows/brp-ci.yml`](../.github/workflows/brp-
 2. Brain icon → **Snap Focused Window ▸ Grant Accessibility Permission…** —
    make sure `/Applications/BrotherPaul.app` is in the list and toggled on.
 3. If you ever rebuild and reinstall, macOS may remember the old binary's
-   permission grant. Toggle Brother Paul off and on once in
-   **System Settings → Privacy & Security → Accessibility**.
+   permission grant — the toggle can show **on** while the app is actually
+   refused. Reset it and grant again:
+   ```bash
+   tccutil reset Accessibility com.sls.brotherpaul
+   ```
+   then **Snap Focused Window ▸ Grant Accessibility Permission…**, and quit
+   and relaunch Brother Paul (it only checks the permission at launch).
+   `build-app.sh` now pins the code signature's designated requirement to the
+   bundle ID, so future rebuilds should keep the grant.
+
+**No blue outline while dragging.**
+Same cause as above — the drag monitor is only installed when Accessibility is
+granted at launch. Also confirm **Drag Window to Edge to Snap** is on.
 
 **Hotkey conflicts with another app.**
 `⌃⌥ ←` overlaps with some terminal "previous-word" bindings. If you need a
